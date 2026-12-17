@@ -11,10 +11,20 @@ Three interactive pages that run on your own computer:
 - A Mac with macOS 14 or later, and a current version of Chrome or Safari
 - AirPods 3, AirPods 4, any AirPods Pro, or AirPods Max for head tracking
 
+## Download
+
+1. On the GitHub page, choose **Code > Download ZIP**.
+2. Open your Downloads folder. If you see a ZIP file, double-click it to unzip it.
+3. You should now have a folder called `night-sky-apollo-11-main`. Leave it in Downloads, because the commands below expect it there.
+
+If you move or rename the folder, type `cd` and a space, drag the folder into Terminal, and press Return, instead of using the `cd` command below.
+
 ## Set up (once)
 
+Open Terminal and run:
+
 ```bash
-cd path/to/night-sky-apollo-11
+cd ~/Downloads/night-sky-apollo-11-main
 bash mac-app/build.sh              # builds the AirPods Sender app
 python3 scripts/prepare_moon.py    # real surface at the landing site
 python3 scripts/prepare_audio.py   # 1969 recordings for the landing
@@ -27,7 +37,7 @@ python3 scripts/prepare_dock.py    # whole Moon for both, recording for the dock
 2. In Terminal, run:
 
    ```bash
-   cd path/to/night-sky-apollo-11
+   cd ~/Downloads/night-sky-apollo-11-main
    python3 mac_relay.py
    ```
 
