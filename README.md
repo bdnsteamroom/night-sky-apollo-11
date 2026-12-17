@@ -6,7 +6,9 @@ Three interactive pages that run on your own computer:
 - **Apollo 11 landing:** the full descent, from undocking from Columbia to touchdown, with the guidance computer display. You can watch from outside, or from inside the cabin as Aldrin or Armstrong
 - **Apollo 11 docking:** Eagle returning to Columbia in lunar orbit
 
-## What you need
+**On Windows?** Follow the [Windows guide](WINDOWS.md) instead of the steps below. Everything works except AirPods head tracking, which needs a Mac.
+
+## What you need (Mac)
 
 - A Mac with macOS 14 or later, and a current version of Chrome or Safari
 - AirPods 3, AirPods 4, any AirPods Pro, or AirPods Max for head tracking
@@ -93,10 +95,11 @@ This sends made-up head movement to the pages.
 ## What is in this folder
 
 ```
-mac_relay.py     serves the pages and passes on the head movement
+mac_relay.py     serves the pages and passes on the head movement (Mac and Windows)
+WINDOWS.md       how to set up and run it on Windows
 web/             the three pages
 scripts/         downloads the maps and recordings, and sends test movement
-mac-app/         source, icon and build script for AirPods Sender
+mac-app/         source, icon and build script for AirPods Sender (Mac only)
 data/            created by the scripts, not part of the repository
 ```
 
