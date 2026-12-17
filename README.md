@@ -1,0 +1,91 @@
+# Night sky and Apollo 11 viewer
+
+Three interactive pages that run on your own computer:
+
+- **Night sky:** stars, planets, satellites and space stations over Barcelona, live. Click a satellite to see its path
+- **Apollo 11 landing:** the full descent, from undocking from Columbia to touchdown, with the guidance computer display. You can watch from outside, or from inside the cabin as Aldrin or Armstrong
+- **Apollo 11 docking:** Eagle returning to Columbia in lunar orbit
+
+## What you need
+
+- A Mac with macOS 14 or later, and a current version of Chrome or Safari
+- AirPods 3, AirPods 4, any AirPods Pro, or AirPods Max for head tracking
+
+## Set up (once)
+
+```bash
+cd path/to/night-sky-apollo-11
+bash mac-app/build.sh              # builds the AirPods Sender app
+python3 scripts/prepare_moon.py    # real surface at the landing site
+python3 scripts/prepare_audio.py   # 1969 recordings for the landing
+python3 scripts/prepare_dock.py    # whole Moon for both, recording for the docking
+```
+
+## Run it
+
+1. Put your AirPods in and open **AirPods Sender**.
+2. In Terminal, run:
+
+   ```bash
+   cd path/to/night-sky-apollo-11
+   python3 mac_relay.py
+   ```
+
+3. Open <http://127.0.0.1:8080>, choose a page, look straight at the screen and press the **space bar**.
+
+Press **Ctrl+C** in Terminal to stop.
+
+## Lying down
+
+Use this to look at a picture projected on the ceiling.
+
+1. In AirPods Sender, choose **Lying down**. An 8-second countdown starts.
+2. Lie on your back and look at the middle of the picture. Keep still until you hear the chime.
+3. Turn your head from side to side, or nod, to look around.
+
+Click **Centre** to start the countdown again. Choose **Sitting** to go back to normal.
+
+The landing starts on **Auto speed**: real time for the key moments, faster in between. The whole descent takes about 22 minutes that way, and over two and a half hours in real time.
+
+Recordings play only in real time. On the docking page, choose **Real time** to hear them.
+
+## Testing without AirPods
+
+With `mac_relay.py` running, open a second Terminal window in this folder and run:
+
+```bash
+python3 scripts/fake_airpods.py 127.0.0.1
+```
+
+This sends made-up head movement to the pages.
+
+## What is in this folder
+
+```
+mac_relay.py     serves the pages and passes on the head movement
+web/             the three pages
+scripts/         downloads the maps and recordings, and sends test movement
+mac-app/         source, icon and build script for AirPods Sender
+data/            created by the scripts, not part of the repository
+```
+
+## How accurate is it?
+
+The landing and docking are reconstructions. Each has a **What is real?** button that shows which parts are measured, calculated, estimated or invented.
+
+## Data and credits
+
+These are downloaded by the scripts and are not included with the code:
+
+- **Landing site maps:** NASA / GSFC / Arizona State University, Lunar Reconnaissance Orbiter Camera
+- **Whole-Moon maps:** NASA's Scientific Visualization Studio, CGI Moon Kit
+- **1969 recordings:** NASA Public Affairs, from the Apollo Lunar Surface Journal and the Apollo Flight Journal. Clips courtesy of John Stoll, NASA Johnson Space Center
+- **Satellite orbits:** CelesTrak
+
+Star data and two code libraries are built into `web/sky.html`. Their licences are in `THIRD_PARTY_LICENSES.txt`.
+
+This project is not connected with NASA or Apple.
+
+## Licence
+
+The code in this project is under the MIT License. See `LICENSE`. The star data and libraries built into `web/sky.html` keep their own licences, listed in `THIRD_PARTY_LICENSES.txt`.

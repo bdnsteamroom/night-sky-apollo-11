@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apollo 11: Eagle docks with Columbia</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#f0efeb;font:15px/1.4 system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%}#over{touch-action:none;cursor:grab}
+#info,#panel,#about,button,select{background:#141414e6;border:1px solid #5a5954;border-radius:8px;color:inherit}
+#info{position:fixed;left:12px;top:12px;padding:10px 14px;font-variant-numeric:tabular-nums;max-width:calc(100% - 24px);pointer-events:none}
+#info dl{margin:0;display:grid;grid-template-columns:auto auto;gap:1px 14px}#info dt{color:#b9b7af}#info dd{margin:0;text-align:right}
+#clock{font-size:20px;font-weight:600;margin:0 0 4px}#status,#ground,#snd{margin:6px 0 0;color:#b9b7af;max-width:270px;font-size:13px}
+#ground{color:#ffcf7a}
+#say{justify-self:center;max-width:760px;min-height:1.35em;text-align:center;font-size:21px;line-height:1.35;text-shadow:0 0 5px #000,0 0 5px #000,0 1px 3px #000;pointer-events:none;margin:0}
+#say b{color:#ffcf7a;font-weight:600}
+#foot{position:fixed;left:12px;right:12px;bottom:12px;display:grid;gap:8px;pointer-events:none}#foot>input,#bar>*{pointer-events:auto}
+#bar{display:flex;flex-wrap:wrap;gap:8px}
+button,select{font:inherit;min-height:44px;padding:10px 14px;cursor:pointer}button:hover,select:hover{background:#33322f}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ffcf7a;outline-offset:2px}
+[aria-pressed=true]{border-color:#ffcf7a;background:#3a3220}
+input[type=range]{width:100%;accent-color:#ffcf7a;margin:0}#time{height:28px}
+#panel{background:#141414fa;position:fixed;left:12px;bottom:112px;width:min(330px,calc(100% - 24px));max-height:calc(100% - 130px);overflow:auto;padding:14px;display:grid;gap:12px;z-index:2}
+#panel label{display:grid;gap:2px}#panel .chk{display:flex;gap:8px;align-items:center}
+#about{position:fixed;right:12px;top:12px;width:min(430px,calc(100% - 24px));max-height:calc(100% - 130px);overflow:auto;padding:16px 18px;background:#141414f5;z-index:2}
+#about h2{margin:0 52px 8px 0;font-size:19px}#about h3{margin:12px 0 2px;font-size:15px;color:#ffcf7a}#about p{margin:0;line-height:1.5}
+#close{position:absolute;right:8px;top:8px;width:44px;padding:0;font-size:22px;line-height:1}
+#map{position:fixed;right:12px;top:12px;width:292px;padding:12px 14px;background:#141414e6;border:1px solid #5a5954;border-radius:8px;pointer-events:none;font-size:13px}
+#map h2{margin:0 0 4px;font-size:14px}#map canvas{position:static;display:block;width:264px;height:150px}#map h2:nth-of-type(2){margin-top:10px}#map p{margin:6px 0 0;line-height:1.4;color:#d9d6cd}
+#say{max-width:clamp(300px,calc(100vw - 640px),760px)}#say i{font-style:normal;color:#b9d4ff;font-weight:600}
+@media(max-height:560px){#m2,#map h2:nth-of-type(2){display:none!important}}@media(max-width:820px){#map{transform:scale(.72);transform-origin:top right}}
+[hidden]{display:none!important}
+@media(max-width:760px){#say{font-size:17px}#info{font-size:13px}}
+</style></head><body>
+<canvas id="gl" aria-hidden="true"></canvas><canvas id="over" aria-label="Eagle and Columbia in orbit around the Moon"></canvas>
+<div id="info"><p id="clock"></p><dl><dt>Distance apart</dt><dd id="range"></dd><dt>Closing</dt><dd id="rate"></dd><dt>Height above Moon</dt><dd id="high"></dd><dt>Over longitude</dt><dd id="lon"></dd><dt>Radio to Earth</dt><dd id="radio"></dd></dl>
+<p id="status" role="status"></p><p id="snd"></p><p id="ground"></p></div>
+<aside id="map" aria-label="Where they are"><h2>Around the Moon, seen from the north</h2><canvas id="m1" width="528" height="300"></canvas><h2>Eagle's path, seen from Columbia</h2><canvas id="m2" width="528" height="300"></canvas><p id="means"></p></aside>
+<section id="about" aria-label="What is real" hidden><button id="close" aria-label="Close">&times;</button>
+<h2>What is real in this view</h2>
+<h3>Measured</h3><p id="measured"></p>
+<h3>From the mission record</h3><p>The times, the distances and closing speeds the crew read out, the moment radio contact returned, the gimbal lock, and the lurch of up to 15 degrees as the two craft were pulled together.</p>
+<h3>Calculated</h3><p>Where the Sun and Earth were on 21 July 1969, the position over the Moon, and Eagle's path towards Columbia, which comes from orbital mechanics. The transcript gives 8.2 miles at 127:36:14, but the later calls and the orbit only fit about 3.2, so this view uses that.</p>
+<h3>Estimated</h3><p>The exact way each craft was turned, the distances between the crew's calls, the pause just before contact, and the moment the lurch began.</p>
+<h3>Simplified</h3><p>The spacecraft are models built from published sizes, without every detail. The finest surface texture and the window frames are invented.</p>
+<h3>Words</h3><p>Lines with a name are what was said, from the Apollo 11 transcripts. Lines marked &ldquo;Note&rdquo; are explanations.</p>
+<h3>Sound</h3><p id="soundnote"></p>
+<h3>Credits</h3><p>Moon map: NASA's Scientific Visualization Studio, with Lunar Reconnaissance Orbiter data. Recording: NASA Public Affairs, from the Apollo Flight Journal.</p></section>
+<div id="panel" hidden>
+<label><span>Head sensitivity: <b id="gainV"></b></span><input id="gain" type="range" min="1" max="5" step="0.1"></label>
+<label><span>Smoothing: <b id="smoothV"></b></span><input id="smooth" type="range" min="0" max="200" step="10"></label>
+<label><span>Field of view: <b id="fovV"></b></span><input id="fov" type="range" min="20" max="110" step="1"></label>
+<label class="chk"><input id="frame" type="checkbox"> Show the window frames</label>
+<label class="chk"><input id="fine" type="checkbox"> Add invented fine texture</label>
+<label class="chk"><input id="names" type="checkbox"> Name the spacecraft and Earth</label>
+<label><span>Sound</span><select id="sound"><option value="real">Original 1969 recording</option><option value="voice">Words in a computer voice</option><option value="off">Off</option></select></label>
+<div id="syncbox" hidden><label><span>Recording sync: <b id="syncV"></b></span><input id="sync" type="range" min="-20" max="20" step="0.1"></label></div>
+</div>
+<div id="foot"><p id="say" aria-live="polite"></p><input id="time" type="range" min="0" max="1770" step="0.1" aria-label="Time in the rendezvous">
+<div id="bar"><button id="play">Play</button><select id="speed" aria-label="Speed"><option value="1">Real time</option><option value="5">5x speed</option><option value="20">20x speed</option></select><select id="jump" aria-label="Jump to a moment"></select>
+<select id="view" aria-label="Where to watch from"><option value="out">Watch from outside</option><option value="csm">Collins, in Columbia</option><option value="lm">Armstrong, in Eagle</option></select>
+<button id="center">Recentre (space)</button><button id="set" aria-expanded="false">Settings</button><button id="mk" aria-pressed="true">Maps</button><button id="realb">What is real?</button><button id="full">Full screen</button></div></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),RAD=Math.PI/180,DEG=180/Math.PI,FT=.3048,NMI=1852;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>((a+180)%360+360)%360-180,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+let S={gain:2,smooth:60,fov:60,frame:true,fine:true,names:true,sound:'real',sync:0,maps:true,view:'out',speed:5};
+try{Object.assign(S,JSON.parse(localStorage.getItem('dock')||'{}'))}catch(e){}
+
+// ---------- flight. Time is seconds after 127:36:00 mission time
+const T0=0,T1=1770,AOS=936,LOCK=1041,CAPTURE=1620,PULL=1675,HARD=1684;
+// Gap between the docking rings in metres, through the crew's calls
+const GAP=curve([[0,6330],[14,6150],[321,2778],[463,1296],[610,330],[720,125],[840,52],[960,35],[1180,28],[1290,13],[1362,4.6],[1394,3],[1402,1.6],[1560,1.2],[1606,.6],[1620,.25],[1675,.25],[1684,0],[1770,0]]);
+function curve(k){const n=k.length,d=[],m=[];for(let i=0;i<n-1;i++)d.push((k[i+1][1]-k[i][1])/(k[i+1][0]-k[i][0]));
+  m[0]=d[0];m[n-1]=d[n-2];for(let i=1;i<n-1;i++)m[i]=d[i-1]*d[i]<=0?0:2*d[i-1]*d[i]/(d[i-1]+d[i]);
+  return t=>{if(t<=k[0][0])return k[0][1];if(t>=k[n-1][0])return k[n-1][1];let i=0;while(t>k[i+1][0])i++;
+    const h=k[i+1][0]-k[i][0],s=(t-k[i][0])/h,a=s*s*(3-2*s);return k[i][1]*(1-a)+k[i+1][1]*a+h*s*(1-s)*((1-s)*m[i]-s*m[i+1])}}
+const RM=1737.4,HIGH=112.2,PERIOD=7125,LON=68,SUNLON=89.9,SUNLAT=1.28,EARTHLON=-7.48,EARTHLAT=3.17;
+const lonAt=t=>wrap(LON-(t-CAPTURE)*(360/PERIOD+.549/3600));
+// Coasting path from the 127:03:52 burn: x ahead of Columbia, y above it, in km
+const PATH={n:2*Math.PI/PERIOD,T:42.3*60,y0:-27.7,x0:-27.7/Math.tan(26.6*RAD)};
+const TRACK=(()=>{ // integrate the same motion step by step; the start speed is found by two trial runs per axis
+  const{n,T,x0,y0}=PATH,run=(vx,vy,keep)=>{let x=x0,y=y0,u=vx,v=vy;const o=[];const h=2;for(let t=0;t<T;t+=h){if(keep&&t%20===0)o.push([t,x,y]);
+    const f=(x,y,u,v)=>[-2*n*v,2*n*u+3*n*n*y],a=f(x,y,u,v),um=u+a[0]*h/2,vm=v+a[1]*h/2,b=f(x+u*h/2,y+v*h/2,um,vm);x+=um*h;y+=vm*h;u+=b[0]*h;v+=b[1]*h}return keep?o:[x,y]};
+  const o=run(0,0),a=run(.01,0),b=run(0,.01),A=[(a[0]-o[0])/.01,(a[1]-o[1])/.01],B=[(b[0]-o[0])/.01,(b[1]-o[1])/.01],D=A[0]*B[1]-B[0]*A[1];
+  return run((-o[0]*B[1]+B[0]*o[1])/D,(-A[0]*o[1]+A[1]*o[0])/D,true)})();
+const SAY=[[2,'','Eagle is below Columbia and catching up. Both are behind the Moon, out of touch with Earth.'],[14,'','About 3.2 miles apart, closing at 40 feet per second.'],[57,'','Braking begins. Eagle fires its small thrusters in steps, slowing at set distances.'],[321,'','1.5 miles apart. Collins watches Eagle rise towards him against the Moon.'],[383,'Aldrin','Right on the schedule.'],[463,'','0.7 miles apart, closing at 31 feet per second.'],[610,'','The last big braking burn. Eagle is down to about 11 feet per second.'],[700,'','Eagle swings round in front of Columbia.'],[936,'','Earth rises ahead, and Houston hears them again.'],[942,'Armstrong','Okay. You’ve got me.'],[965,'Armstrong','We’re station-keeping.'],[990,'','Station-keeping means flying in formation, with almost no movement between them.'],[1020,'','Armstrong turns Eagle so its roof hatch faces Columbia, trying to keep the Sun out of his windows.'],[1041,'Armstrong','It’s going to go gimbal lock!'],[1049,'','Eagle turned too far for its guidance platform, which locked. Armstrong switches to the backup system.'],[1230,'Houston','Middle gimbal.'],[1254,'','Armstrong holds Eagle still. From here, Collins does the flying.'],[1362,'','About 15 feet apart.'],[1403,'Armstrong','Looks good, Mike.'],[1580,'','Collins eases Columbia forward. The probe on its nose must slide into the cone in Eagle’s roof.'],[1620,'','Capture. Three small latches hold the two craft together.'],[1632,'Armstrong','We’re all yours, Columbia.'],[1674,'','Collins fires the gas bottle that pulls them together, and both craft lurch sideways.'],[1686,'','Twelve latches snap shut. Eagle and Columbia are one spacecraft again.'],[1749,'Collins','I was sure busy there for a couple of seconds.']];
+const JUMPS=[[0,'Start, behind the Moon'],[315,'1.5 miles apart'],[600,'Last braking burn'],[925,'Earthrise'],[1015,'Gimbal lock'],[1355,'15 feet apart'],[1600,'Docking'],[1670,'The lurch']];
+
+// ---------- small vector and matrix helpers. Matrices are 3x3, stored by column
+const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(...a),unit=a=>{const l=len(a)||1;return a.map(v=>v/l)},off=(v,n)=>unit(add(v,n,-dot(v,n)));
+const mul=(a,b)=>{const o=[];for(let c=0;c<3;c++)for(let r=0;r<3;r++)o.push(a[r]*b[c*3]+a[r+3]*b[c*3+1]+a[r+6]*b[c*3+2]);return o};
+const apply=(m,v)=>[0,1,2].map(r=>m[r]*v[0]+m[r+3]*v[1]+m[r+6]*v[2]),applyT=(m,v)=>[0,1,2].map(c=>m[c*3]*v[0]+m[c*3+1]*v[1]+m[c*3+2]*v[2]);
+const spin=(k,a)=>{const[x,y,z]=unit(k),c=Math.cos(a),s=Math.sin(a),t=1-c;return[t*x*x+c,t*x*y+s*z,t*x*z-s*y,t*x*y-s*z,t*y*y+c,t*y*z+s*x,t*x*z+s*y,t*y*z-s*x,t*z*z+c]};
+function between(A,B,k){ // turn steadily from one attitude to another
+  const D=mul(B,[A[0],A[3],A[6],A[1],A[4],A[7],A[2],A[5],A[8]]),a=Math.acos(clamp((D[0]+D[4]+D[8]-1)/2,-1,1));if(a<1e-5)return A;
+  return mul(spin([D[5]-D[7],D[6]-D[2],D[1]-D[3]],a*k),A)}
+// Local axes: x along the direction of flight (west), y up from the Moon, z north
+const UP=[0,1,0],lmAxes=(roof,front)=>{const x=unit(roof),z=off(front,x),y=cross(z,x);return[...x,...y,...z]},csmAxes=(nose,up)=>{const x=unit(nose),y=off(up,x);return[...x,...y,...cross(x,y)]};
+function dirAt(t){ // from Columbia towards Eagle
+  const s=t+1928,i=clamp(s/20,0,TRACK.length-1.001),j=i|0,f=i-j,a=TRACK[j],b=TRACK[Math.min(j+1,TRACK.length-1)];
+  const p=t<420?[a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]:null;
+  const A=p?Math.atan2(p[0],-p[1]):dirAt.hold,ang=t<420?A:A+(88*RAD-A)*smooth(560,925,t);return[Math.sin(ang),-Math.cos(ang),0]}
+dirAt.hold=(()=>{const a=TRACK[Math.round((420+1928)/20)];return Math.atan2(a[1],-a[2])})();
+function state(t){
+  const gap=GAP(t),n=dirAt(t),lurch=t>PULL?15*RAD*Math.sin(Math.min(1,(t-PULL)/3.2)*Math.PI/2)*Math.exp(-Math.max(0,t-PULL-3.2)/2.6)*Math.cos(Math.max(0,t-PULL-3.2)*.5):0;
+  const C=csmAxes(n,t>560?UP:[1,.2,0]);
+  const face=lmAxes(off([1,.15,0],n),n.map(v=>-v)),docked=lmAxes(n.map(v=>-v),[0,-1,.35]);
+  let L=between(face,docked,smooth(1000,1105,t));
+  if(t>LOCK-4&&t<LOCK+60){const u=t-LOCK+4,a=Math.exp(-u/16)*Math.min(1,u/5);L=mul(spin([.3,.5,.8],.42*a*Math.sin(u*.42)),L)} // the brief tumble
+  const still=Math.sin(t*.11)*.008*(gap>.3&&gap<60?1:0);L=mul(spin([0,1,1],still),L);
+  if(lurch)L=mul(spin([0,.8,.6],lurch),L);
+  // Columbia's docking ring is the origin. Eagle turns about its own middle until it is close
+  const near=smooth(12,3,gap),port=n.map(v=>v*gap),mid=add(port,n,1.5),free=add(mid,apply(L,[1.5,0,0])),pos=free.map((v,i)=>v*(1-near)+port[i]*near);
+  return{gap,n,C,L,E:pos,lon:lonAt(t)}}
+
+// ---------- spacecraft models: lists of flat triangles with a colour and a material
+function Mesh(){const v=[];const tri=(a,b,c,col,mat=0,two=false)=>{const n=unit(cross(add(b,a,-1),add(c,a,-1)));for(const p of[a,b,c])v.push(...p,...n,...col,mat);if(two)for(const p of[a,c,b])v.push(...p,...n.map(x=>-x),...col,mat)};
+  const M={v,tri,quad:(a,b,c,d,col,mat,two)=>{tri(a,b,c,col,mat,two);tri(a,c,d,col,mat,two)},
+  // ring of panels along x. prof = [x, radius] from front to back
+  lathe:(prof,seg,col,mat=0,o={})=>{const pt=(p,k)=>{const a=(k/seg+(o.turn||0))*2*Math.PI,q=[p[0],p[1]*Math.cos(a),p[1]*Math.sin(a)];const r=o.axes?apply(o.axes,q):q;return o.at?add(r,o.at):r};
+    for(let i=0;i<prof.length-1;i++)for(let k=0;k<seg;k++){const c=typeof col==='function'?col(i,k/seg):col,a=pt(prof[i],k),b=pt(prof[i],k+1),d=pt(prof[i+1],k),e=pt(prof[i+1],k+1);
+      if(prof[i][1]>1e-4)tri(a,b,e,c,mat,o.two);if(prof[i+1][1]>1e-4)tri(a,e,d,c,mat,o.two)}},
+  box:(c,s,col,mat=0,m)=>{const q=(x,y,z)=>{const p=[x*s[0]/2,y*s[1]/2,z*s[2]/2];return add(m?apply(m,p):p,c)};
+    const F=[[[1,-1,-1],[1,1,-1],[1,1,1],[1,-1,1]],[[-1,-1,1],[-1,1,1],[-1,1,-1],[-1,-1,-1]],[[-1,1,-1],[-1,1,1],[1,1,1],[1,1,-1]],[[1,-1,-1],[1,-1,1],[-1,-1,1],[-1,-1,-1]],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],[[-1,1,-1],[1,1,-1],[1,-1,-1],[-1,-1,-1]]];
+    for(const f of F)M.quad(...f.map(p=>q(...p)),col,mat)},
+  // outline in x and y (anticlockwise seen from +z), pushed from z0 to z1
+  prism:(poly,z0,z1,col,mat=0,k1=1,cx=0)=>{const a=poly.map(p=>[p[0],p[1],z0]),b=poly.map(p=>[cx+(p[0]-cx)*k1,p[1]*k1,z1]),n=poly.length;
+    for(let i=0;i<n;i++){const j=(i+1)%n;M.quad(a[i],a[j],b[j],b[i],typeof col==='function'?col(i):col,mat)}
+    for(let i=1;i<n-1;i++){M.tri(b[0],b[i],b[i+1],typeof col==='function'?col(-1):col,mat);M.tri(a[0],a[i+1],a[i],typeof col==='function'?col(-2):col,mat)}}};return M}
+function columbia(){
+  const m=Mesh(),sil=[.80,.80,.79],wh=[.86,.86,.84],dk=[.09,.09,.10],gr=[.42,.43,.44];
+  m.lathe([[0,.36],[0,.43],[-.34,.43]],28,gr,.3,{two:true});m.lathe([[-.12,0],[-.12,.36]],20,dk);
+  const cone=x=>.5+(-.34-x)*(1.955-.5)/(3.2-.34); // command module wall
+  m.lathe([[-.34,.43],[-.34,.5],[-.95,cone(-.95)],[-1.9,cone(-1.9)],[-3.2,1.955],[-3.42,1.9]],44,(i,k)=>i===2&&Math.floor(k*44)%11===0?[.62,.62,.61]:sil,1);
+  const on=(x,a,w,h,col)=>{const p=(x,a)=>{const r=cone(x)+.012;return[x,r*Math.cos(a),r*Math.sin(a)]},wa=w/cone(x)/2;m.quad(p(x+h/2,a-wa),p(x+h/2,a+wa),p(x-h/2,a+wa),p(x-h/2,a-wa),col,.5,true)};
+  for(const a of[-.42,.42]){on(-1.62,a,.42,.5,[.74,.72,.62]);on(-1.62,a,.28,.36,[.03,.04,.06])}on(-2.0,0,.75,.95,[.72,.72,.71]);on(-1.95,0,.24,.24,[.03,.04,.06]);for(const a of[-.95,.95]){on(-2.25,a,.36,.36,[.74,.72,.62]);on(-2.25,a,.26,.26,[.03,.04,.06])}
+  m.lathe([[-3.42,1.9],[-3.46,1.955],[-4.0,1.955],[-6.7,1.955],[-7.35,1.955],[-7.35,.5]],48,(i,k)=>{const s=Math.floor(k*48)%12;return i===1?gr:i===2?(s===0?gr:(s>2&&s<9?[.80,.81,.80]:sil)):i===3?(s>1&&s<10&&Math.floor(k*4)%2===0?wh:[.66,.67,.67]):i===4?[.36,.35,.33]:sil},.45);
+  m.lathe([[-7.35,.45],[-7.75,.36],[-8.3,.62],[-9.2,.98],[-10.25,1.22]],36,(i)=>i<2?[.30,.28,.26]:[.44,.40,.37],.35,{two:true});
+  for(let q=0;q<4;q++){const a=(q*90+7)*RAD,u=[0,Math.cos(a),Math.sin(a)],w=[0,-Math.sin(a),Math.cos(a)],B=[1,0,0,...u,...w],c=[-4.6,u[1]*2.0,u[2]*2.0];m.box(c,[.72,.2,.5],wh,.3,B);
+    for(const[d,o]of[[[1,0,0],[.28,.1,0]],[[-1,0,0],[-.28,.1,0]],[[0,0,1],[0,.1,.22]],[[0,0,-1],[0,.1,-.22]]]){const x=apply(B,d),y=u,z=cross(x,y);m.lathe([[0,.035],[.2,.085]],10,dk,.3,{two:true,axes:[...x,...y,...z],at:add(c,apply(B,o))})}}
+  const hb=[-7.2,-1.5,1.35];m.box([-7.5,-1.85,1.6],[.07,.07,1.2],gr,0,spin([1,0,0],.7));for(const[dy,dz]of[[0,0],[0,.72],[.72,0],[.72,.72]]){const x=unit([.2,-.75,.65]),y=off([1,0,0],x);m.lathe([[.16,.36],[.05,.22],[0,.04]],18,wh,0,{two:true,axes:[...x,...y,...cross(x,y)],at:add([-7.75,-2.5,1.75],[dy,0,dz])})}
+  return m.v}
+function probe(){const m=Mesh(),g=[.7,.7,.68];m.lathe([[.27,0],[.24,.05],[.17,.06],[.1,.035],[-.5,.035]],14,g,.6);for(let i=0;i<3;i++){const a=i*2.094;m.quad([.02,.04*Math.cos(a),.04*Math.sin(a)],[-.3,.33*Math.cos(a),.33*Math.sin(a)],[-.34,.33*Math.cos(a),.33*Math.sin(a)],[-.03,.04*Math.cos(a),.04*Math.sin(a)],g,.4,true)}return m.v}
+function eagle(){ // x = roof, y = right, z = front, as the crew stood
+  const m=Mesh(),bk=[.10,.10,.105],gy=[.55,.55,.54],lt=[.70,.70,.68],am=[.62,.43,.17],dk=[.03,.035,.05],wh=[.85,.85,.83];
+  m.lathe([[0,.36],[0,.43],[-.5,.43]],28,gy,.3,{two:true});m.lathe([[0,.37],[-.48,.05]],24,[.50,.50,.48],.5,{two:true}); // tunnel and docking cone
+  // middle section
+  m.prism([[-.45,-.75],[-.45,.75],[-.85,1.2],[-2.35,1.2],[-2.7,.8],[-2.7,-.8],[-2.35,-1.2],[-.85,-1.2]].reverse(),-.95,.72,i=>i%3===0?gy:i%3===1?lt:[.45,.45,.45],.25);
+  // crew cabin, faceted at the front
+  const ring=[];for(let i=0;i<12;i++){const a=(i+.5)/12*2*Math.PI;ring.push([-1.55+1.16*Math.cos(a),1.16*Math.sin(a)])}
+  m.prism(ring,.72,1.45,i=>[lt,gy,[.62,.62,.61]][((i%3)+3)%3],.25);
+  const a=[[-.62,-.95],[-.62,.95],[-1.45,1.1],[-2.45,.72],[-2.45,-.72],[-1.45,-1.1]].reverse();m.prism(a,1.45,1.95,i=>i<0?bk:[bk,[.16,.16,.165]][i%2],.2,.72,-1.75);
+  for(const s of[-1,1]){const P=(x,y,z)=>[x,y*s,z],w=[P(-1.02,.34,1.965),P(-1.12,.80,1.83),P(-1.72,.40,1.985)],g=add(add(w[0],w[1]),w[2]).map(v=>v/3);m.tri(...w.map(p=>add(add(p,add(p,g,-1),.25),[0,0,.012])),lt,.2,true);m.tri(...w.map(p=>add(p,[0,0,.03])),dk,.7,true)}
+  m.box([-2.12,0,1.93],[.78,.80,.14],gy,.2);m.box([-2.12,0,2.01],[.62,.64,.03],lt,.2); // front hatch
+  m.prism([[-.75,-1.02],[-.75,1.02],[-2.45,1.02],[-2.45,-1.02]].reverse(),-1.85,-.95,i=>i===-2?bk:i%2?gy:bk,.2); // electronics bay
+  // propellant tank bulges: the left side is larger
+  m.prism([[-1.15,-1.2],[-2.5,-1.2],[-2.5,-1.85],[-2.1,-2.2],[-1.5,-2.2],[-1.15,-1.8]],-.75,.45,i=>i%2?gy:lt,.25);m.prism([[-1.25,1.2],[-1.25,1.65],[-1.6,1.95],[-2.15,1.95],[-2.5,1.65],[-2.5,1.2]],-.6,.4,i=>i%2?lt:[.48,.48,.47],.25);
+  m.box([-2.72,0,-.35],[.12,2.2,1.9],am,.8);m.lathe([[-2.75,.3],[-3.05,.42]],22,[.3,.28,.27],.2,{two:true}); // foil base and ascent engine
+  for(const y of[-1,1])for(const z of[-1,1]){const c=[-1.45,y*1.95,z*1.28-.15];m.box([-1.45,y*1.5,z*1.1-.1],[.09,.95,.09],gy,0,spin([1,0,0],y*z*.2));m.box(c,[.3,.24,.24],wh,.2);
+    for(const d of[[1,0,0],[-1,0,0],[0,y,0],[0,0,z]]){const u=off(Math.abs(d[0])?[0,1,0]:[1,0,0],d);m.lathe([[.1,.035],[.34,.085]],10,dk,.3,{two:true,axes:[...d,...u,...cross(d,u)],at:c})}}
+  let x=unit([.15,0,1]),y=off([1,0,0],x);m.box([-.42,0,1.35],[.3,.1,.1],gy);m.lathe([[.14,.31],[.04,.2],[0,.03]],20,wh,0,{two:true,axes:[...x,...y,...cross(x,y)],at:[-.25,0,1.45]}); // rendezvous radar
+  x=unit([.6,.75,-.1]);y=off([0,0,1],x);m.box([-.75,1.45,-.2],[.06,.9,.06],gy);m.lathe([[.16,.33],[.04,.2],[0,.03]],20,wh,0,{two:true,axes:[...x,...y,...cross(x,y)],at:[-.62,1.9,-.2]}); // dish for Earth
+  m.box([-.415,-.60,.98],[.02,.34,.5],dk,.7); // overhead docking window
+  m.lathe([[-.43,0],[-.43,.17]],20,bk,0,{two:true,at:[.012,-.62,-.58]});m.box([-.40,-.62,-.58],[.02,.28,.035],wh);m.box([-.40,-.62,-.58],[.02,.035,.28],wh);m.box([-.30,-.62,-.58],[.2,.02,.02],wh); // docking target
+  return m.v}
+
+// ---------- Moon maps
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function placeholder(){ // invented craters, so the page works before scripts/prepare_dock.py has run
+  const w=2880,h=1440,H=new Float32Array(w*h),r=rng(7),km=2*Math.PI*RM/w;
+  for(let i=0;i<16000;i++){const s=Math.min(170,4*Math.pow(1-r(),-.55)),x=r()*w,y=Math.acos(1-2*r())/Math.PI*h,c=Math.max(.12,Math.sin(y/h*Math.PI)),ry=s/km,rx=ry/c,d=Math.min(3.2,s*.11);
+    for(let j=Math.max(0,Math.ceil(y-ry*1.9));j<=Math.min(h-1,y+ry*1.9);j++)for(let k=Math.ceil(x-rx*1.9);k<=x+rx*1.9;k++){const q=Math.hypot((k-x)/rx,(j-y)/ry);if(q<1.9)H[j*w+((k%w)+w)%w]+=q<1?d*(q*q*1.22-1):d*.22*Math.pow((1.9-q)/.9,3)}}
+  const c=document.createElement('canvas');c.width=1440;c.height=720;const g=c.getContext('2d');g.fillStyle='#8d8a84';g.fillRect(0,0,1440,720);
+  for(let i=0;i<700;i++){const x=r()*1440,y=60+r()*600,s=6+90*Math.pow(r(),3),d=r()<.45,q=g.createRadialGradient(x,y,0,x,y,s);q.addColorStop(0,d?'rgba(70,69,68,.45)':'rgba(176,172,164,.4)');q.addColorStop(1,'rgba(120,118,112,0)');g.fillStyle=q;g.fillRect(x-s,y-s,2*s,2*s)}
+  return{H,w,h,scale:1,colour:c}}
+function slopes(H,w,h,scale){ // steepness to the east and north, packed into two bytes
+  const o=new Uint8Array(w*h*2),km=Math.PI*RM/h;
+  for(let y=0;y<h;y++){const c=Math.max(.05,Math.sin((y+.5)/h*Math.PI)),u=Math.max(0,y-1)*w,d=Math.min(h-1,y+1)*w,m=y*w;
+    for(let x=0;x<w;x++){const i=(m+x)*2;o[i]=clamp(128+(H[m+(x+1)%w]-H[m+(x+w-1)%w])*scale/(2*km*c)*190,0,255);o[i+1]=clamp(128+(H[u+x]-H[d+x])*scale/(2*km)*190,0,255)}}
+  return o}
+async function loadMaps(){
+  if(!location.host)return null;const r=await fetch('/dock/meta.json');if(!r.ok)return null;const m=await r.json(),out={};
+  const im=new Image;im.src='/dock/moon.jpg';await im.decode();out.colour=im;
+  if(m.height){const q=await fetch('/dock/height.bin');if(q.ok){const H=new Uint16Array(await q.arrayBuffer());if(H.length===m.height.w*m.height.h)Object.assign(out,{H,w:m.height.w,h:m.height.h,scale:m.height.km})}}
+  return out}
+
+// ---------- drawing
+const cv=$('gl'),gl=cv.getContext('webgl2',{antialias:true}),over=$('over'),g2=over.getContext('2d');
+const MOON=`uniform sampler2D Mc,Ms,Td;uniform mat3 B;uniform vec3 sun;uniform float wide,fine;const float PI=3.14159265;
+float tile(vec2 p){return textureLod(Td,p,0.).r;}
+// brightness and colour of the surface at a Moon-fixed direction
+vec3 surface(vec3 q,float px){float la=asin(clamp(q.z,-1.,1.)),lo=atan(q.y,q.x);vec2 uv=vec2(lo/(2.*PI)+.5,.5-la/PI);
+float lod=max(0.,log2(px*5760.));vec2 s=(textureLod(Ms,uv,lod).rg-.50196)*(255./190.);
+vec3 e=vec3(-sin(lo),cos(lo),0.),n=cross(q,e);
+if(fine>0.){vec2 p=vec2(lo,la)*57.29578;float f=clamp(1.6-px*5760.*.55,0.,1.)*fine;float l2=log2(max(px*57.3*6.28/2.2*512.,1.));
+vec2 a=textureLod(Td,p/2.2,l2).gb-.50196,b=textureLod(Td,p.yx/.73+.37,l2+1.6).gb-.50196;s+=(a*.55+b.yx*.4)*f;}
+vec3 N=normalize(q-e*s.x-n*s.y);float l=dot(N,sun),h=dot(q,sun);float lit=max(l,0.)*smoothstep(-.03,.05,h);lit=pow(lit,.8);
+vec3 c=pow(textureLod(Mc,uv,max(0.,log2(px*wide))).rgb,vec3(1.45))*1.75;
+return c*lit;}
+const float RM=1737.4;
+float hitMoon(vec3 d,float h){float r=RM+h,b=d.y*r,c=h*(2.*RM+h);float k=b*b-c;if(k<0.||b>0.)return -1.;return c/(-b+sqrt(k));}
+`;
+const SKY=`#version 300 es
+precision highp float;precision highp sampler2D;in vec2 v;out vec4 o;uniform mat3 R;uniform vec2 T;uniform vec3 earth;uniform float alt,pix;
+${MOON}
+void main(){vec3 d=normalize(R*vec3(v*T,-1.));vec3 c=vec3(0.);float t=hitMoon(d,alt);
+if(t>0.){vec3 p=d*t+vec3(0.,RM+alt,0.);vec3 q=normalize(p);float g=max(.03,dot(-d,q));c=surface(B*q,pix*t/RM/sqrt(g)/6.28318);}
+else{vec3 s=transpose(B)*sun,e=transpose(B)*earth;float m=dot(d,s);c+=vec3(1.,.97,.9)*(smoothstep(.99998,.999992,m)*3.+.5*pow(max(m,0.),900.)+.07*pow(max(m,0.),30.));
+float k=dot(d,e);const float r=.0166;if(k>cos(r)){vec3 x=normalize(cross(vec3(0.,0.,1.),e)),y=cross(e,x);vec2 w=vec2(dot(d,x),dot(d,y))/r;float z=sqrt(max(0.,1.-dot(w,w)));vec3 n=x*w.x+y*w.y-e*z;
+float l=max(dot(n,s),0.),cl=smoothstep(.25,.95,.5+.35*sin(w.x*4.+sin(w.y*5.)*1.3)*cos(w.y*4.5+w.x*2.)+.15*sin(w.x*13.+w.y*9.));c+=mix(vec3(.12,.27,.58),vec3(.92),cl)*pow(l,.7);}}
+o=vec4(pow(min(c,vec3(1.)),vec3(.80)),1.);}`;
+const QV=`#version 300 es
+layout(location=0) in vec2 a;out vec2 v;void main(){v=a;gl_Position=vec4(a,.99999,1.);}`;
+const SV=`#version 300 es
+layout(location=0) in vec3 a;layout(location=1) in vec3 b;layout(location=2) in vec3 c;layout(location=3) in float m;
+uniform mat4 VP,LP;uniform mat3 O;uniform vec3 P;out vec3 w,n,col;out float mat_;out vec4 sh;
+void main(){w=O*a+P;n=O*b;col=c;mat_=m;sh=LP*vec4(w+n*.05,1.);gl_Position=VP*vec4(w,1.);}`;
+const SF=`#version 300 es
+precision highp float;precision highp sampler2D;in vec3 w,n,col;in float mat_;in vec4 sh;out vec4 o;uniform vec3 eye;uniform float alt;uniform sampler2D Sh;
+${MOON}
+void main(){vec3 N=normalize(n),V=normalize(w-eye),s=transpose(B)*sun;if(dot(N,V)>0.)N=-N;
+vec3 q=sh.xyz*.5+.5;float lit=0.,slope=clamp(dot(N,s),0.,1.),bias=.0010+.006*(1.-slope);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)lit+=step(q.z-bias,texture(Sh,q.xy+vec2(i,j)/2048.).r);lit=lit/9.*smoothstep(0.,.10,slope);
+float under=max(dot(normalize(B*vec3(0.,1.,0.)),sun),0.); // how brightly the Moon below is lit
+float l=max(dot(N,s),0.)*lit;vec3 moonlight=vec3(.44,.425,.40)*under*(.5-.5*N.y);
+vec3 c=col*(l*1.05+moonlight+.012);
+if(mat_>.05){vec3 r=reflect(V,N);float t=hitMoon(r,alt);vec3 env=vec3(0.);if(t>0.)env=surface(B*normalize(r*t+vec3(0.,RM+alt,0.)),.004)*1.1;
+float g=max(dot(r,s),0.);env+=vec3(1.,.97,.92)*(pow(g,220.)*5.+pow(g,24.)*.45)*lit;float f=mat_*(.35+.65*pow(1.+dot(V,N),3.));c=mix(c,env*mix(vec3(1.),col,.6),clamp(f*.72,0.,.85))+env*mat_*.12;}
+o=vec4(pow(min(c,vec3(1.)),vec3(.72)),1.);}`;
+const DF=`#version 300 es
+precision highp float;out vec4 o;void main(){o=vec4(1.);}`;
+const CAB=`#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform mat3 R;uniform vec2 T,win;
+void main(){vec3 d=normalize(R*vec3(v*T,-1.));float sd=9.;if(d.y>.02){vec2 q=abs(d.xz/d.y)-win+.14;sd=length(max(q,0.))+min(max(q.x,q.y),0.)-.14;}
+float aa=fwidth(sd)+1e-4,a=d.y>.02?smoothstep(-aa,aa,sd):1.;vec3 c=mix(vec3(.04),vec3(.085,.085,.08),.5+.5*d.z);if(d.y>.02){c=mix(vec3(.30,.295,.28),c,smoothstep(.0,.07,sd));c*=1.-.5*smoothstep(.05,.0,abs(sd-.085));}o=vec4(c,a);}`;
+function program(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));gl.attachShader(p,o)}
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const k=gl.getActiveUniform(p,i).name;u[k]=gl.getUniformLocation(p,k)}return{p,u}}
+let sky,ship,depth,cab,quad,meshes={},shadow,measured=false,wide=1440;
+function tex(unit,rx,ry){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  const p=(a,b)=>gl.texParameteri(gl.TEXTURE_2D,a,b);p(gl.TEXTURE_WRAP_S,rx||gl.REPEAT);p(gl.TEXTURE_WRAP_T,ry||gl.CLAMP_TO_EDGE);p(gl.TEXTURE_MAG_FILTER,gl.LINEAR);p(gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);return t}
+function setup(M){
+  sky=program(QV,SKY);ship=program(SV,SF);depth=program(SV,DF);cab=program(QV,CAB);
+  quad=gl.createVertexArray();gl.bindVertexArray(quad);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  for(const[k,f]of[['csm',columbia],['lm',eagle],['probe',probe]]){const v=f(),a=gl.createVertexArray();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);
+    [[0,3,0],[1,3,12],[2,3,24],[3,1,36]].forEach(([i,n,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,40,o)});meshes[k]={a,n:v.length/10}}
+  const lim=gl.getParameter(gl.MAX_TEXTURE_SIZE);tex(0);
+  if(M.colour){let c=M.colour;if((c.naturalWidth||0)>lim){const k=document.createElement('canvas');k.width=lim;k.height=lim/2;k.getContext('2d').drawImage(c,0,0,k.width,k.height);c=k}wide=c.naturalWidth||c.width;gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,c)}else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128]));gl.generateMipmap(gl.TEXTURE_2D);
+  tex(1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,M.w,M.h,0,gl.RG,gl.UNSIGNED_BYTE,slopes(M.H,M.w,M.h,M.scale));gl.generateMipmap(gl.TEXTURE_2D);
+  // repeating patch of small invented craters: height and slopes
+  const n=512,H=new Float32Array(n*n),r=rng(5),o=new Uint8Array(n*n*3);for(let i=0;i<2400;i++){const s=Math.min(46,1.7*Math.pow(1-r(),-.56)),x=r()*n,y=r()*n,d=s*(.10+.12*r());for(let j=Math.ceil(y-s*1.9);j<=y+s*1.9;j++)for(let k=Math.ceil(x-s*1.9);k<=x+s*1.9;k++){const q=Math.hypot(k-x,j-y)/s;if(q<1.9)H[((j%n)+n)%n*n+((k%n)+n)%n]+=q<1?d*(q*q*1.22-1):d*.22*Math.pow((1.9-q)/.9,3)}}
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=y*n+x;o[i*3]=clamp(128+H[i]*12,0,255);o[i*3+1]=clamp(128+(H[y*n+(x+1)%n]-H[y*n+(x+n-1)%n])*70,0,255);o[i*3+2]=clamp(128+(H[((y+1)%n)*n+x]-H[((y+n-1)%n)*n+x])*70,0,255)}
+  tex(2,gl.REPEAT,gl.REPEAT);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,n,n,0,gl.RGB,gl.UNSIGNED_BYTE,o);gl.generateMipmap(gl.TEXTURE_2D);
+  const t=tex(3,gl.CLAMP_TO_EDGE,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+  shadow=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,shadow);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+
+// ---------- head tracking: yaw + = left, pitch + = down (degrees)
+let last=null,head=[0,0],zero=[0,0],seen=-1e9,open=false,cur=[0,0],look=[0,0],t=T0,playing=false;
+function onHead(y,p){const n=performance.now(),fresh=last===null||n-seen>7000;head=[last!==null?head[0]+wrap(y-last):0,p];last=y;seen=n;if(fresh)zero=head.slice()}
+const recentre=()=>{zero=head.slice()};
+(function connect(){if(!location.host)return;const w=new WebSocket('ws://'+location.host+'/');w.onopen=()=>{open=true};w.onclose=()=>{open=false;setTimeout(connect,1000)};
+  w.onmessage=e=>{const v=String(e.data).split(',').map(Number);if(v.length===3&&v.every(Number.isFinite))onHead(v[0],v[1])}})();
+// View axes: x right, y forward, z up. az is clockwise, up is above level
+function body(az,up){const a=az*RAD,e=up*RAD,s=Math.sin(a),c=Math.cos(a),S_=Math.sin(e),C=Math.cos(e);return[c,-s,0,s*C,c*C,S_,-s*S_,-c*S_,C]}
+const CAMB=[1,0,0,0,0,1,0,-1,0],basis=(f,u)=>{f=unit(f);u=off(u,f);return[...cross(f,u),...f,...u]};
+let W=0,H=0,Q=1,M,E,TX,TY,cabR;
+function camera(s){
+  if(S.view==='csm')return{p:apply(s.C,[-.93,.752,.394]),b:basis(s.C.slice(0,3),s.C.slice(3,6)),win:[.62,.44]};
+  if(S.view==='lm'){const X=s.L.slice(0,3),Y=s.L.slice(3,6),Z=s.L.slice(6,9),braking=t<1000; // forward window first, then the one overhead
+    return braking?{p:add(s.E,apply(s.L,[-1.15,-.55,2.1])),b:basis(Z,X),win:[.62,.55]}:{p:add(s.E,apply(s.L,[-.25,-.60,.98])),b:basis(add(add(X,Y,.16),Z,-.2),Z.map(v=>-v)),win:[.46,.66]}}
+  const k=smooth(30,160,s.gap),side=[0,.10,1],close=add(add(s.n.map(v=>v*(s.gap/2-2.6)),side,19+s.gap*1.25),[0,1,0],3),far=add(add(s.E,s.n,-12),side,8);
+  const p=close.map((v,i)=>v*(1-k)+far[i]*k),aim=s.n.map((v,i)=>(v*(s.gap/2-2.6+(19+s.gap*1.25)*(S.maps?.13:0)))*(1-k)+s.E[i]*k);return{p,b:basis(add(aim,p,-1),[0,1,.02]),win:null}}
+function render(){
+  const s=state(t),q=Math.min(devicePixelRatio||1,1.75);if(W!==innerWidth||H!==innerHeight||Q!==q){W=innerWidth;H=innerHeight;Q=q;for(const c of[cv,over]){c.width=W*Q;c.height=H*Q}}
+  const c=camera(s),hd=body(look[0]+cur[0],clamp(look[1]+cur[1],-88,88));M=mul(mul(c.b,hd),CAMB);cabR=mul(hd,CAMB);E=c.p;
+  const m=Math.tan(S.fov*RAD/2),a=W/H;TX=a>1?m:m*a;TY=a>1?m/a:m;
+  // Moon-fixed axes of the local frame: west, up, north
+  const lo=s.lon*RAD,B=[Math.sin(lo),-Math.cos(lo),0,Math.cos(lo),Math.sin(lo),0,0,0,1],at=(lon,lat)=>[Math.cos(lat*RAD)*Math.cos(lon*RAD),Math.cos(lat*RAD)*Math.sin(lon*RAD),Math.sin(lat*RAD)];
+  const sunLon=SUNLON-(t-CAPTURE)/3600*.508,sun=at(sunLon,SUNLAT),earth=at(EARTHLON,EARTHLAT),sl=applyT(B,sun),fixed=u=>{gl.uniformMatrix3fv(u.B,false,B);gl.uniform3fv(u.sun,sun);gl.uniform1i(u.Mc,0);gl.uniform1i(u.Ms,1);gl.uniform1i(u.Td,2);gl.uniform1f(u.wide,wide);gl.uniform1f(u.fine,S.fine?1:0);gl.uniform1f(u.alt,HIGH)};
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+  gl.useProgram(sky.p);fixed(sky.u);gl.uniformMatrix3fv(sky.u.R,false,M);gl.uniform2f(sky.u.T,TX,TY);gl.uniform3fv(sky.u.earth,earth);gl.uniform1f(sky.u.pix,2*TX/cv.width);gl.bindVertexArray(quad);gl.drawArrays(gl.TRIANGLES,0,3);
+  // spacecraft, each with its own shadow picture taken from the Sun
+  const near=.04,far=30000,P=[1/TX,0,0,0,0,1/TY,0,0,0,0,-(far+near)/(far-near),-1,0,0,-2*far*near/(far-near),0],V=[M[0],M[3],M[6],0,M[1],M[4],M[7],0,M[2],M[5],M[8],0];for(let r=0;r<3;r++)V.push(-(M[r*3]*E[0]+M[r*3+1]*E[1]+M[r*3+2]*E[2]));V.push(1);
+  const VP=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)VP.push(P[r]*V[c*4]+P[r+4]*V[c*4+1]+P[r+8]*V[c*4+2]+P[r+12]*V[c*4+3]);
+  const things=[['csm',s.C,[0,0,0]],['lm',s.L,s.E]];if(t<HARD)things.splice(1,0,['probe',s.C,[0,0,0]]);
+  const light=ct=>{const z=sl,x=off(Math.abs(z[1])>.9?[1,0,0]:UP,z),y=cross(z,x),R=12,D=40;return[x[0]/R,y[0]/R,-z[0]/D,0,x[1]/R,y[1]/R,-z[1]/D,0,x[2]/R,y[2]/R,-z[2]/D,0,-dot(x,ct)/R,-dot(y,ct)/R,dot(z,ct)/D,1]};
+  const draw=(pr,list)=>{for(const[k,O,p]of list){gl.uniformMatrix3fv(pr.u.O,false,O);gl.uniform3fv(pr.u.P,p);gl.bindVertexArray(meshes[k].a);gl.drawArrays(gl.TRIANGLES,0,meshes[k].n)}};
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.clear(gl.DEPTH_BUFFER_BIT);
+  for(const[list,ct]of[[things.filter(x=>x[0]!=='lm'),apply(s.C,[-5.2,0,0])],[things.filter(x=>x[0]==='lm'),add(s.E,apply(s.L,[-1.6,0,0]))]]){
+    const LP=light(ct);gl.bindFramebuffer(gl.FRAMEBUFFER,shadow);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.activeTexture(gl.TEXTURE3);gl.useProgram(depth.p);gl.uniformMatrix4fv(depth.u.VP,false,LP);draw(depth,s.gap<30?things:list);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(ship.p);fixed(ship.u);gl.uniform1i(ship.u.Sh,3);gl.uniformMatrix4fv(ship.u.VP,false,VP);gl.uniformMatrix4fv(ship.u.LP,false,LP);gl.uniform3fv(ship.u.eye,E);draw(ship,list)}
+  if(c.win&&S.frame){gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(cab.p);gl.uniformMatrix3fv(cab.u.R,false,cabR);gl.uniform2f(cab.u.T,TX,TY);gl.uniform2fv(cab.u.win,c.win);gl.bindVertexArray(quad);gl.drawArrays(gl.TRIANGLES,0,3)}
+  overlay(s,c,applyT(B,earth))}
+function screen(c){return c[2]<-1e-4?[W/2*(1+c[0]/-c[2]/TX),H/2*(1-c[1]/-c[2]/TY)]:null}
+function tag(s,x,y,c){g2.textAlign='center';g2.lineWidth=4;g2.strokeStyle='#000c';g2.strokeText(s,x,y);g2.fillStyle=c;g2.fillText(s,x,y)}
+function seesWindow(p,win){if(!win||!S.frame)return true;const d=apply(cabR,[(p[0]/W*2-1)*TX,(1-p[1]/H*2)*TY,-1]);return d[1]>.02&&Math.abs(d[0]/d[1])<win[0]&&Math.abs(d[2]/d[1])<win[1]}
+function overlay(s,c,earth){
+  g2.setTransform(Q,0,0,Q,0,0);g2.clearRect(0,0,W,H);
+  if(S.names){g2.font='600 14px system-ui,sans-serif';const L=[];
+    if(S.view!=='lm')L.push(['Eagle',add(s.E,apply(s.L,[-1.5,0,0])),2.6]);if(S.view!=='csm')L.push(['Columbia',apply(s.C,[S.view==='lm'?0:-5,0,0]),S.view==='lm'?1:2.6]);
+    for(const[n,p,r]of L){const v=add(p,E,-1),d=len(v),q=screen(applyT(M,v));if(!q||q[0]<0||q[0]>W||q[1]<0||q[1]>H||d<9||!seesWindow(q,c.win))continue;
+      const px=r/d/TX*W/2,o=Math.max(30,px+16);if(px<9){g2.strokeStyle='#ffcf7acc';g2.lineWidth=1.5;g2.beginPath();g2.arc(q[0],q[1],13,0,7);g2.stroke()}tag(n+(d>60?', '+Math.round(d).toLocaleString('en-GB')+' m':''),q[0],q[1]-o,'#ffe0a6')}
+    if(s.lon<102.5){const q=screen(applyT(M,earth));if(q&&q[0]>0&&q[0]<W&&q[1]>0&&q[1]<H&&seesWindow(q,c.win))tag('Earth',q[0],q[1]-.0166/TX*W/2-12,'#bcd8ff')}}
+  if(S.view==='csm'){ // aiming sight, fixed to the window
+    const f=applyT(cabR,[0,1,0]),q=screen(f);if(q){const k=W/2/TX;g2.strokeStyle='#ffb347cc';g2.lineWidth=1.4;g2.beginPath();g2.arc(q[0],q[1],k*Math.tan(5*RAD),0,7);g2.moveTo(q[0]-k*.0875,q[1]);g2.lineTo(q[0]+k*.0875,q[1]);g2.moveTo(q[0],q[1]-k*.0875);g2.lineTo(q[0],q[1]+k*.0875);
+      for(let i=-5;i<=5;i++){const o=k*Math.tan(i*RAD),h=i%5?3:6;g2.moveTo(q[0]+o,q[1]-h);g2.lineTo(q[0]+o,q[1]+h);g2.moveTo(q[0]-h,q[1]+o);g2.lineTo(q[0]+h,q[1]+o)}g2.stroke()}}}
+
+// ---------- maps on the right
+function maps(s){
+  let c=$('m1').getContext('2d');c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,264,150);const cx=122,cy=80,r=48,ang=l=>-(l+90)*RAD,pt=(l,R)=>[cx+R*Math.cos(ang(l)),cy+R*Math.sin(ang(l))];
+  const sl=SUNLON;c.fillStyle='#2c2c2e';c.beginPath();c.arc(cx,cy,r,0,7);c.fill();c.fillStyle='#b9b6ac';c.beginPath();c.arc(cx,cy,r,ang(sl)-Math.PI/2,ang(sl)+Math.PI/2);c.fill();
+  c.strokeStyle='#ffffff55';c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.arc(cx,cy,r+9,0,7);c.stroke();c.setLineDash([]);
+  c.strokeStyle='#ffcf7a';c.lineWidth=3;c.beginPath();c.arc(cx,cy,r+9,ang(lonAt(0)),ang(s.lon),false);c.stroke();
+  c.font='600 11px system-ui,sans-serif';c.textAlign='center';c.fillStyle='#9fc4ff';c.fillText('To Earth ↑',cx+4,11);c.fillStyle='#ffe27a';c.textAlign='right';c.fillText('← Sun',cx-r-17,cy+4);
+  c.fillStyle='#e9e6dd';c.textAlign='left';c.fillText('Near side',cx+r+12,cy-r+12);c.fillText('Far side',cx+r+12,cy+r-2);const p=pt(s.lon,r+9);c.fillStyle='#ffcf7a';c.strokeStyle='#141414';c.lineWidth=2;c.beginPath();c.arc(...p,5.5,0,7);c.fill();c.stroke();
+  // path, in km around Columbia
+  c=$('m2').getContext('2d');c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,264,150);const R=s.gap/1000,wide=R>1.2?5.2:R>.2?1.4:R>.03?.2:.04,k=62/wide,ox=118,oy=62;
+  const X=v=>ox+v*k,Y=v=>oy-v*k;c.strokeStyle='#ffffff2e';c.lineWidth=1;c.beginPath();c.moveTo(0,oy);c.lineTo(264,oy);c.stroke();c.strokeStyle='#ffcf7a99';c.lineWidth=1.5;c.beginPath();let pen=false;
+  for(let q=-500;q<=t;q+=q<900?8:4){let x,y;if(q<0){const a=TRACK[Math.round((q+1928)/20)];x=a[1];y=a[2]}else{const n=dirAt(q),g=(GAP(q)+3)/1000;x=n[0]*g;y=n[1]*g}if(Math.hypot(x,y)>wide*6)continue;pen?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y));pen=true}c.stroke();
+  c.fillStyle='#e9e6dd';c.beginPath();c.arc(ox,oy,4,0,7);c.fill();c.textAlign='right';c.fillText('Columbia',ox-8,oy-7);const gx=X(s.n[0]*(s.gap+3)/1000),gy=Y(s.n[1]*(s.gap+3)/1000);c.fillStyle='#ffcf7a';c.beginPath();c.arc(gx,gy,4.5,0,7);c.fill();c.textAlign='left';c.fillText('Eagle',gx+8,gy+(gy<oy+16?15:4));
+  c.fillStyle='#b9b7af';c.textAlign='right';c.fillText('Direction of flight →',260,12);c.textAlign='left';c.fillText('↓ Moon',4,144);const u2=wide>1?1:wide>.5?.5:wide>.1?.05:.01;c.strokeStyle='#b9b7af';c.beginPath();c.moveTo(256-u2*k,140);c.lineTo(256,140);c.stroke();c.textAlign='right';c.fillText(u2>=1?u2+' km':u2*1000+' m',256,134)}
+
+// ---------- original recording: two clips made by scripts/prepare_dock.py
+let clips=[],sndErr='';
+const blocked=e=>{if(e.name==='NotAllowedError')sndErr='blocked by the browser. Click Pause, then Play'};
+function soundState(){if(S.sound==='off')return'off. Turn it on in Settings';if(S.sound==='voice')return'computer voice';if(!clips.length)return sndErr||'no recording found. Run scripts/prepare_dock.py';if(sndErr)return sndErr;
+  if(+S.speed!==1)return'silent at '+S.speed+'x. Choose Real time to hear the recording';const p=t+S.sync;if(p<clips[0].start)return'none yet. The recording starts at '+stamp(clips[0].start);
+  if(!clips.some(c=>p>=c.start&&p<c.end))return'no recording for this moment';return playing?'playing the 1969 recording':'ready. Press Play'}
+async function loadSound(){if(!location.host)return;try{const r=await fetch('/dock/audio.json');if(!r.ok)return;for(const c of await r.json()){const w=await fetch('/dock/'+c.file.replace('clip','sound').replace('.wav',''));if(w.ok){const a=new Audio(URL.createObjectURL(new Blob([await w.arrayBuffer()],{type:'audio/wav'})));a.onerror=()=>{sndErr='this browser cannot play the recording'};a.preload='auto';clips.push({a,start:c.start,end:c.end})}}sync()}catch(e){sndErr=e.message}}
+const real=()=>clips.length>0&&S.sound==='real';
+function soundTick(){const p=t+S.sync,now=real()&&playing&&+S.speed===1?clips.find(c=>p>=c.start&&p<c.end):null;
+  for(const c of clips)if(c!==now&&!c.a.paused)c.a.pause();if(!now)return;const a=now.a,q=p-now.start;if(q>=a.duration)return;
+  if(a.paused){a.currentTime=q;a.play().then(()=>{sndErr=''}).catch(blocked);return}if(a.seeking||a.readyState<3)return;const g=a.currentTime-q;if(Math.abs(g)>.6)t=clamp(t+g,T0,T1);else t+=g*.06}
+const seek=v=>{t=clamp(v,T0,T1);said=-2;for(const c of clips)c.a.pause()};
+
+// ---------- time and text
+let said=-1;const put=(id,s)=>{const e=$(id);if(e.textContent!==s)e.textContent=s};
+const stamp=t=>{const s=Math.floor(t)+127*3600+36*60,p=v=>String(v).padStart(2,'0');return Math.floor(s/3600)+':'+p(Math.floor(s/60)%60)+':'+p(s%60)};
+function words(){let i=-1;for(let k=0;k<SAY.length&&SAY[k][0]<=t;k++)i=k;const hold=7*Math.max(1,S.speed*.75),c=i>=0&&t-SAY[i][0]<hold?i:-1;if(c===said)return;const next=c===said+1||said<0;said=c;const e=$('say');e.textContent='';if(c<0)return;
+  const b=document.createElement(SAY[c][1]?'b':'i');b.textContent=(SAY[c][1]||'Note')+': ';e.append(b,SAY[c][2]);
+  if(S.sound==='voice'&&playing&&next&&window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(SAY[c][2]);u.lang='en-US';speechSynthesis.speak(u)}}
+function text(){put('snd','Sound: '+soundState());put('play',playing?'Pause':t>=T1-.1?'Replay':'Play');const s=state(t),r=(GAP(t-.5)-GAP(t+.5))/FT,g=s.gap;
+  put('clock',stamp(t));put('range',t>=HARD?'Docked':g>600?(g/NMI).toFixed(1)+' nautical mi, '+(g/1000).toFixed(1)+' km':g>30?Math.round(g/FT).toLocaleString('en-GB')+' ft, '+Math.round(g)+' m':(g/FT).toFixed(1)+' ft, '+g.toFixed(1)+' m');
+  put('rate',t>=CAPTURE?'0 ft/s':Math.max(0,r).toFixed(r<3?1:0)+' ft/s');put('high',Math.round(HIGH)+' km');put('lon',Math.abs(Math.round(s.lon))+'° '+(s.lon<0?'west':'east'));put('radio',t<AOS?'None, behind the Moon':'In contact');
+  put('means',t<AOS?'Behind the Moon, the crew are on their own. Their signal cannot pass through it.':t<CAPTURE?'Both craft circle the Moon every 119 minutes at about 5,900 km/h. Only their small difference in speed matters for docking.':'Docked. Armstrong and Aldrin can soon float through the tunnel to join Collins.');
+  put('status',!location.host?'Opened as a file, so no AirPods. Use the arrow keys or drag':!open?'Relay not connected, retrying':performance.now()-seen<3000?'Following your AirPods':'No head data. Use the arrow keys or drag');
+  if(document.activeElement!==$('time')||playing)$('time').value=t;$('time').setAttribute('aria-valuetext',stamp(t));if(S.maps)maps(s)}
+const keys=new Set;let p0=performance.now(),tText=0;
+function frame(n){const dt=clamp(n-p0,0,100);p0=n;if(playing){t+=dt/1000*S.speed;if(t>=T1){t=T1;play(false)}}
+  const v=S.fov*.5*dt/1000*(keys.has('Shift')?3:1),on=k=>keys.has(k)?1:0;look[0]=wrap(look[0]+(on('ArrowRight')-on('ArrowLeft'))*v);look[1]=clamp(look[1]+(on('ArrowUp')-on('ArrowDown'))*v,-88,88);
+  const h=[-(head[0]-zero[0])*S.gain,-(head[1]-zero[1])*S.gain],k=S.smooth>0?1-Math.exp(-dt/S.smooth):1;for(let i=0;i<2;i++)cur[i]+=(h[i]-cur[i])*k;
+  soundTick();render();words();if(n-tText>100){tText=n;text()}requestAnimationFrame(frame)}
+function play(on){if(on&&t>=T1-.1)seek(T0);playing=on;put('play',on?'Pause':t>=T1-.1?'Replay':'Play');if(!on&&window.speechSynthesis)speechSynthesis.cancel()}
+
+// ---------- controls
+const save=()=>{try{localStorage.setItem('dock',JSON.stringify(S))}catch(e){}};
+function sync(){for(const k of['gain','smooth','fov','sync','view','speed','sound'])$(k).value=S[k];for(const k of['frame','fine','names'])$(k).checked=S[k];
+  put('gainV',(+S.gain).toFixed(1)+'x');put('smoothV',S.smooth+' ms');put('fovV',Math.round(S.fov)+'°');put('syncV',(S.sync>0?'+':'')+(+S.sync).toFixed(1)+' s');$('syncbox').hidden=!real();$('map').hidden=!S.maps;$('mk').setAttribute('aria-pressed',S.maps);
+  $('sound').options[0].textContent=clips.length?'Original 1969 recording':'Original recording (run scripts/prepare_dock.py)';
+  put('soundnote',real()?'The original Public Affairs recording, including NASA’s commentator. It plays only in real time, and only after radio contact returns at 127:51:36, because nobody on Earth could hear them before that. Its start times are approximate, so you can adjust the sync in Settings.':S.sound==='voice'?'The words are read by your computer’s voice. They are not recordings.':'No sound is playing.');save()}
+for(const k of['gain','smooth','fov','sync'])$(k).oninput=e=>{S[k]=+e.target.value;sync();if(k==='sync')seek(t)};for(const k of['frame','fine','names'])$(k).onchange=e=>{S[k]=e.target.checked;sync()};
+$('sound').onchange=e=>{S.sound=e.target.value;if(window.speechSynthesis)speechSynthesis.cancel();sync();e.target.blur()};
+$('speed').onchange=e=>{S.speed=+e.target.value;sync();e.target.blur()};$('view').onchange=e=>{S.view=e.target.value;look=[0,0];sync();e.target.blur()};
+$('play').onclick=()=>play(!playing);$('center').onclick=recentre;$('mk').onclick=()=>{S.maps=!S.maps;sync()};$('time').oninput=e=>{seek(+e.target.value);text()};
+$('jump').append(new Option('Jump to…',''));JUMPS.forEach(j=>$('jump').append(new Option(j[1],j[0])));$('jump').onchange=e=>{if(e.target.value!=='')seek(+e.target.value);e.target.selectedIndex=0;e.target.blur()};
+$('set').onclick=()=>{const p=$('panel');p.style.bottom=$('foot').offsetHeight+20+'px';p.style.maxHeight='calc(100% - '+($('foot').offsetHeight+32)+'px)';p.hidden=!p.hidden;$('set').setAttribute('aria-expanded',!p.hidden)};
+$('realb').onclick=()=>{$('about').hidden=!$('about').hidden};$('close').onclick=()=>{$('about').hidden=true};
+const root=document.documentElement;if(root.requestFullscreen)$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():root.requestFullscreen();else $('full').hidden=true;
+addEventListener('click',e=>{const b=e.target.closest('button,input[type=checkbox]');if(b&&e.detail)b.blur()});addEventListener('pointerup',e=>{if(e.target.type==='range')e.target.blur()});
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const a=document.activeElement,field=a&&a.closest('button,input,select');if(e.key==='Shift')keys.add('Shift');if(e.key==='Escape'){$('about').hidden=true;return}if(field)return;
+  if(e.key.startsWith('Arrow')){keys.add(e.key);e.preventDefault()}else if(e.code==='Space'){e.preventDefault();if(!e.repeat)recentre()}else if(e.key.toLowerCase()==='p'&&!e.repeat)play(!playing)});
+addEventListener('keyup',e=>keys.delete(e.key));addEventListener('blur',()=>keys.clear());
+over.onpointerdown=e=>over.setPointerCapture(e.pointerId);over.onpointermove=e=>{if(e.buttons){const k=S.fov/Math.max(W,H);look[0]=wrap(look[0]-e.movementX*k);look[1]=clamp(look[1]+e.movementY*k,-88,88)}};
+over.addEventListener('wheel',e=>{e.preventDefault();S.fov=clamp(S.fov*Math.exp(clamp(e.deltaY,-40,40)*(e.ctrlKey?.012:.003)),20,110);sync()},{passive:false});
+
+(async()=>{
+  if(!gl){put('say','This browser cannot draw the scene, because it has no WebGL 2. Try a current version of Chrome or Safari.');return}
+  sync();put('say','Preparing the Moon');await new Promise(r=>setTimeout(r,60));let m=null,why='';try{m=await loadMaps();measured=!!m}catch(e){why=' ('+e.message+')'}
+  const bumps=m&&m.H;if(!bumps)m=Object.assign(placeholder(),m||{});
+  put('ground',measured?'':'Placeholder Moon'+why+'. Run scripts/prepare_dock.py for the real one');$('ground').hidden=measured;
+  put('measured',measured?'The Moon’s colour'+(bumps?' and the shape of its surface, lit by the Sun from the right direction.':'. The shape of the surface is invented, because the height map is missing.')+' Both maps come from the Lunar Reconnaissance Orbiter. Each dot of the map covers more than a kilometre, so small features look soft.':'Nothing yet. This Moon has invented craters. Run scripts/prepare_dock.py to load the real one.');
+  setup(m);await loadSound();sync();put('say','');requestAnimationFrame(frame)
+})().catch(e=>{put('say','The scene could not start: '+e.message);console.error(e)});
+</script></body></html>

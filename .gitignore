@@ -1,0 +1,8 @@
+# Downloaded by the scripts. Large, and easy to recreate
+/data/
+
+# Built on a Mac
+*.app/
+.DS_Store
+
+__pycache__/
