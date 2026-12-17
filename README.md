@@ -88,7 +88,7 @@ The landing and docking are reconstructions. Each has a **What is real?** button
 These are downloaded by the scripts and are not included with the code:
 
 - **Landing site maps:** NASA / GSFC / Arizona State University, Lunar Reconnaissance Orbiter Camera
-- **Whole-Moon maps:** NASA's Scientific Visualization Studio, CGI Moon Kit
+- **Whole-Moon maps:** NASA's Scientific Visualization Studio, CGI Moon Kit. Backup for the surface heights: LOLA science team, MIT
 - **1969 recordings:** NASA Public Affairs, from the Apollo Lunar Surface Journal and the Apollo Flight Journal. Clips courtesy of John Stoll, NASA Johnson Space Center
 - **Satellite orbits:** CelesTrak
 

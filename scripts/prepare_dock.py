@@ -4,6 +4,7 @@ Usage: python3 scripts/prepare_dock.py
 It fetches about 100 MB and writes to the data/dock folder.
 
 Moon maps: NASA's Scientific Visualization Studio, CGI Moon Kit (LROC and LOLA data).
+Backup for the surface heights: LOLA science team's archive at MIT, product LDEM_16.
 Recording: NASA Public Affairs loop, from the Apollo Flight Journal,
 clips courtesy of John Stoll, NASA Johnson Space Center.
 """
@@ -20,15 +21,27 @@ import wave
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "dock")
 MOON = "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/"
+HEIGHTS_BACKUP = "https://imbrium.mit.edu/DATA/LOLA_GDR/CYLINDRICAL/IMG/LDEM_16.IMG"
 SOUND = "https://apollojournals.org/afj/ap11fj/audio/"
 # file name, first second and last second to keep (counted from 127:36:00 mission time)
 CLIPS = (("a11_1275000.mp3", 840, 1490), ("a11_1280050.mp3", 1490, 1790))
 
 
-def fetch(url, name):
+def fetch(url, name, *options):
     path = os.path.join(OUT, name)
     print("Downloading", name)
-    subprocess.run(["curl", "-fL", "--retry", "2", "-#", "-o", path, url], check=True)
+    subprocess.run(["curl", "-fL", "--retry", "2", "-#", *options, "-o", path, url], check=True)
+    return path
+
+
+def fetch_tiff(url, name):
+    """NASA's server sometimes sends a small JPEG preview instead of the TIFF, so this checks what arrived."""
+    path = fetch(url, name, "-H", "Accept: image/tiff")
+    with open(path, "rb") as f:
+        head = f.read(4)
+    if head not in (b"II*\0", b"MM\0*"):
+        os.remove(path)
+        raise ValueError("the server sent something other than the full-size TIFF")
     return path
 
 
@@ -50,14 +63,14 @@ def to_jpeg(tif, jpg):
 def colour_map():
     jpg = os.path.join(OUT, "moon.jpg")
     try:
-        tif = fetch(MOON + "lroc_color_poles_8k.tif", "colour.tif")
+        tif = fetch_tiff(MOON + "lroc_color_poles_8k.tif", "colour.tif")
         done = to_jpeg(tif, jpg)
         os.remove(tif)
         if done and os.path.getsize(jpg) > 100000:
             return
         print("The large map could not be converted here, so using a smaller one")
-    except (OSError, subprocess.CalledProcessError):
-        print("The large map did not work, so using a smaller one")
+    except (OSError, ValueError, subprocess.CalledProcessError) as e:
+        print(f"The large map did not work ({e}), so using a smaller one")
     fetch(MOON + "lroc_color_2k.jpg", "moon.jpg")
     with open(jpg, "rb") as f:
         if f.read(2) != b"\xff\xd8":
@@ -65,8 +78,44 @@ def colour_map():
 
 
 def height_map():
-    """Reads a plain 16-bit TIFF. Values are half metres."""
-    path = fetch(MOON + "ldem_16_uint.tif", "height.tif")
+    """Surface heights in half metres, from NASA's Moon Kit or, if that fails, from MIT."""
+    try:
+        return height_from_tiff()
+    except (OSError, ValueError, KeyError, struct.error, subprocess.CalledProcessError) as e:
+        print(f"The first source did not work ({e}), so using the backup")
+        return height_from_mit()
+
+
+def height_from_mit():
+    """Reads 16-bit signed values, low byte first, with no header. Longitudes run from 0 to 360 degrees."""
+    w, h = 5760, 2880
+    path = fetch(HEIGHTS_BACKUP, "height.img")
+    with open(path, "rb") as f:
+        data = f.read()
+    os.remove(path)
+    if len(data) != w * h * 2:
+        raise ValueError(f"the backup height map has {len(data)} bytes instead of {w * h * 2}")
+    values = array.array("h")
+    values.frombytes(data)
+    if sys.byteorder != "little":
+        values.byteswap()
+    if min(values) < -20000 or max(values) > 25000:
+        raise ValueError("the backup height map has impossible heights")
+    # The pages expect longitude 0 in the middle and, like the Moon Kit, 20,000 added to every value
+    out = array.array("H")
+    for row in range(0, w * h, w):
+        for part in (values[row + w // 2:row + w], values[row:row + w // 2]):
+            out.extend(v + 20000 for v in part)
+    if sys.byteorder != "little":
+        out.byteswap()
+    with open(os.path.join(OUT, "height.bin"), "wb") as f:
+        f.write(out.tobytes())
+    return {"w": w, "h": h, "km": 0.0005}
+
+
+def height_from_tiff():
+    """Reads a plain 16-bit TIFF."""
+    path = fetch_tiff(MOON + "ldem_16_uint.tif", "height.tif")
     with open(path, "rb") as f:
         data = f.read()
     os.remove(path)
