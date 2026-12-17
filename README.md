@@ -10,6 +10,27 @@ Three interactive pages that run on your own computer:
 
 - A Mac with macOS 14 or later, and a current version of Chrome or Safari
 - AirPods 3, AirPods 4, any AirPods Pro, or AirPods Max for head tracking
+- **Apple's Command Line Tools**, which include the two things this project can't run without: `python3` and the Swift compiler. You don't need the full Xcode app
+- An internet connection for the setup, which downloads a few hundred MB
+
+### Install the Command Line Tools
+
+Do this before anything else. Open Terminal and run:
+
+```bash
+xcode-select --install
+```
+
+Click **Install** in the window that opens and wait for it to finish. If Terminal says the tools are already installed, carry on.
+
+Then check that both are ready:
+
+```bash
+python3 --version
+xcrun swiftc --version
+```
+
+Each command should print a version number. If either one shows an error, the setup below won't work.
 
 ## Download
 
