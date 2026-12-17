@@ -97,7 +97,7 @@ This sends made-up head movement to the pages.
 ```
 mac_relay.py     serves the pages and passes on the head movement (Mac and Windows)
 WINDOWS.md       how to set up and run it on Windows
-web/             the three pages
+web/             the start page, its background photo and the three viewers
 scripts/         downloads the maps and recordings, and sends test movement
 mac-app/         source, icon and build script for AirPods Sender (Mac only)
 data/            created by the scripts, not part of the repository
@@ -115,6 +115,8 @@ These are downloaded by the scripts and are not included with the code:
 - **Whole-Moon maps:** NASA's Scientific Visualization Studio, CGI Moon Kit. Backup for the surface heights: LOLA science team, MIT
 - **1969 recordings:** NASA Public Affairs, from the Apollo Lunar Surface Journal and the Apollo Flight Journal. Clips courtesy of John Stoll, NASA Johnson Space Center
 - **Satellite orbits:** CelesTrak
+
+The photo on the start page is included. It shows Eagle returning from the Moon on 21 July 1969, taken by Michael Collins: NASA, AS11-44-6642. It has been rotated and cropped, and its colours adjusted. It is not covered by this project's MIT License.
 
 Star data and two code libraries are built into `web/sky.html`. Their licences are in `THIRD_PARTY_LICENSES.txt`.
 

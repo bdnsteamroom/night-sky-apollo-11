@@ -26,6 +26,8 @@ SAT_FILE = os.path.join(HERE, "data", "satellites_cache.json")
 SAT_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=%s&FORMAT=json"
 SAT_HOURS = 6  # CelesTrak asks people not to download more often than every 2 hours
 LOCAL_FILES = {
+    "/": ("web/index.html", "text/html; charset=utf-8"),
+    "/background.jpg": ("web/background.jpg", "image/jpeg"),
     "/sky": ("web/sky.html", "text/html; charset=utf-8"),
     "/moon": ("web/moon.html", "text/html; charset=utf-8"),
     "/moon/meta.json": ("data/moon/meta.json", "application/json"),
@@ -45,15 +47,6 @@ LOCAL_FILES = {
     "/dock/clip1.wav": ("data/dock/clip1.wav", "audio/wav"),
     "/dock/clip2.wav": ("data/dock/clip2.wav", "audio/wav"),
 }
-HOME = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Night sky and Apollo 11</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:14px;
-padding:24px;background:#0a0f1c;color:#eef2f8;font:17px/1.5 system-ui,sans-serif}h1{margin:0 0 6px;font-size:26px}
-a{display:block;padding:14px 20px;border:1px solid #46536b;border-radius:8px;color:inherit;text-decoration:none}
-a:hover,a:focus-visible{background:#1b2740;border-color:#ffd166}b{display:block;color:#ffd166}</style>
-<h1>Where would you like to look?</h1>
-<a href="/sky"><b>Night sky</b>Stars, planets and satellites over Barcelona now</a>
-<a href="/moon"><b>Apollo 11 landing</b>From Columbia all the way down to the Moon</a>
-<a href="/dock"><b>Apollo 11 docking</b>Eagle returns to Columbia in lunar orbit</a></html>"""
 sat_lock = threading.Lock()
 sat_tried = 0.0
 clients = set()
@@ -168,8 +161,6 @@ class Handler(BaseHTTPRequestHandler):
             if body:
                 return self.reply(200, "application/json", body)
             return self.reply(502, "text/plain", b"CelesTrak could not be reached. Trying again later.")
-        if self.path == "/":
-            return self.reply(200, "text/html; charset=utf-8", HOME.encode())
         self.reply(404, "text/plain", b"Not found")
 
     def websocket(self):
